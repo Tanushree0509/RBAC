@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RBAC Test Dashboard</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; background-color: #f9f9f9; }
+    .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    button { background-color: #007bff; color: white; border: none; cursor: pointer; border-radius: 4px; }
+    button:hover { background-color: #0056b3; }
+    .btn-group { display: flex; gap: 10px; }
+    .btn-group button { width: auto; flex: 1; }
+    #output { margin-top: 20px; padding: 10px; background: #333; color: #0f0; border-radius: 4px; white-space: pre-wrap; font-family: monospace; }
+    .status { padding: 10px; margin: 10px 0; border-radius: 4px; display: none; }
+    .success { background-color: #d4edda; color: #155724; }
+    .error { background-color: #f8d7da; color: #721c24; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>1. Login</h2>
+  <p>Available users: <b>ankit</b> (admin), <b>tanushree</b> (employee), <b>neeraj</b> (user).<br/> Password for all: <b>password123</b></p>
+  <input type="text" id="username" placeholder="Username" />
+  <input type="password" id="password" placeholder="Password" />
+  <button onclick="login()">Login</button>
+  
+  <div id="loginStatus" class="status"></div>
+
+  <hr>
+
+  <h2>2. View Data</h2>
+  <div class="btn-group">
+    <button onclick="getData('/api/data/public')">Public Info (All)</button>
+    <button onclick="getData('/api/data/announcements')">Announcements (Emp/Admin)</button>
+    <button onclick="getData('/api/data/financials')">Financials (Admin Only)</button>
+  </div>
+
+  <hr>
+
+  <h2>3. Update Data</h2>
+  <input type="text" id="newData" placeholder="Enter new data here..." />
+  <div class="btn-group">
+    <button onclick="changeData('/api/data/announcements', 'newAnnouncement')">Update Announcements</button>
+    <button onclick="changeData('/api/data/financials', 'newFinancials')">Update Financials</button>
+  </div>
+
+  <h3>Output / Server Response:</h3>
+  <div id="output">No actions yet.</div>
+</div>
+
+<script>
+  let token = '';
+
+  function showStatus(id, isError, message) {
+    const el = document.getElementById(id);
+    el.style.display = 'block';
+    el.className = 'status ' + (isError ? 'error' : 'success');
+    el.innerText = message;
+  }
+
+  async function login() {
+    const u = document.getElementById('username').value;
+    const p = document.getElementById('password').value;
+    
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p })
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        token = data.token;
+        showStatus('loginStatus', false, `Logged in successfully as ${u} (Role: ${data.role})`);
+      } else {
+        showStatus('loginStatus', true, `Login Failed: ${data.message}`);
+      }
+    } catch (e) {
+      showStatus('loginStatus', true, 'Connection error');
+    }
+  }
+
+  async function getData(url) {
+    document.getElementById('output').innerText = 'Loading...';
+    try {
+      const res = await fetch(url, {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const data = await res.json();
+      document.getElementById('output').innerText = JSON.stringify(data, null, 2) + `\n\nStatus: ${res.status}`;
+    } catch (e) {
+      document.getElementById('output').innerText = 'Error fetching data';
+    }
+  }
+
+  async function changeData(url, field) {
+    document.getElementById('output').innerText = 'Loading...';
+    const val = document.getElementById('newData').value;
+    const body = {};
+    body[field] = val;
+    
+    try {
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      document.getElementById('output').innerText = JSON.stringify(data, null, 2) + `\n\nStatus: ${res.status}`;
+    } catch (e) {
+      document.getElementById('output').innerText = 'Error updating data';
+    }
+  }
+</script>
+
+</body>
+</html>
